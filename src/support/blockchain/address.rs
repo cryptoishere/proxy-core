@@ -56,13 +56,8 @@ impl SthAddress {
         &self.hash
     }
 
-    pub fn validate(
-        value: &str,
-        expected_version: u8,
-    ) -> Result<(), SthAddressError> {
-        let bytes = bs58::decode(value)
-            .with_check(None)
-            .into_vec()?;
+    pub fn validate(value: &str, expected_version: u8) -> Result<(), SthAddressError> {
+        let bytes = bs58::decode(value).with_check(None).into_vec()?;
 
         if bytes.len() != 21 {
             return Err(SthAddressError::InvalidLength);
@@ -80,9 +75,7 @@ impl FromStr for SthAddress {
     type Err = SthAddressError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        let bytes = bs58::decode(value)
-            .with_check(None)
-            .into_vec()?;
+        let bytes = bs58::decode(value).with_check(None).into_vec()?;
 
         if bytes.len() != 21 {
             return Err(SthAddressError::InvalidLength);
@@ -103,9 +96,7 @@ impl fmt::Display for SthAddress {
         let mut bytes = vec![self.version];
         bytes.extend_from_slice(&self.hash);
 
-        let encoded = bs58::encode(bytes)
-            .with_check()
-            .into_string();
+        let encoded = bs58::encode(bytes).with_check().into_string();
 
         f.write_str(&encoded)
     }

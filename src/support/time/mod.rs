@@ -224,6 +224,7 @@ mod tests {
         // Only runnable when you can manipulate the clock in a
         // separate process; skip by default.
         if std::env::var("TEST_CLOCK_MANIPULATION").is_err() {
+            #[allow(clippy::needless_return)]
             return;
         }
         // use libfaketime or similar

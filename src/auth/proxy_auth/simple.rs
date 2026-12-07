@@ -58,7 +58,9 @@ fn parse_users_from_env() -> HashMap<String, String> {
         }
 
         let Some((username, password)) = entry.split_once(':') else {
-            tracing::warn!("WARNING: ignoring malformed SOCKS5_USERS entry; expected username:password");
+            tracing::warn!(
+                "WARNING: ignoring malformed SOCKS5_USERS entry; expected username:password"
+            );
             continue;
         };
 

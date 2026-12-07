@@ -38,8 +38,7 @@ use std::time::{Duration, Instant};
 
 use crate::auth::identity::ProxySecret;
 use crate::auth::signer::{
-    verify_request_signature, ProxyAuthError,
-    REQUEST_MAX_AGE_SECONDS, SIGNATURE_VERSION,
+    ProxyAuthError, REQUEST_MAX_AGE_SECONDS, SIGNATURE_VERSION, verify_request_signature,
 };
 use crate::crypto::key_derivation::DerivedKeys;
 use crate::crypto::tunnel::{CLIENT_TYPE, SYSTEM_TYPE};
@@ -63,8 +62,7 @@ pub const HEADER_SIGNATURE_TYPE: &str = "x-proxy-signature-type";
 /// How long a nonce is remembered. Must be strictly greater than
 /// `REQUEST_MAX_AGE_SECONDS`, otherwise an attacker could replay a
 /// captured request after its nonce entry was already purged.
-const NONCE_RETENTION: Duration =
-    Duration::from_secs(REQUEST_MAX_AGE_SECONDS as u64 * 2);
+const NONCE_RETENTION: Duration = Duration::from_secs(REQUEST_MAX_AGE_SECONDS as u64 * 2);
 
 /// Amortise nonce-store cleanup: purge every N insertions.
 const NONCE_CLEANUP_INTERVAL: u64 = 4096;
@@ -104,7 +102,9 @@ pub enum VerifyError {
     ProxyExpired,
 
     /// Timestamp outside the allowed window (too old or too far in the future).
-    RequestExpired { skew_seconds: u64 },
+    RequestExpired {
+        skew_seconds: u64,
+    },
 
     /// Nonce was already used in a recent request.
     NonceReplayed,
@@ -172,27 +172,24 @@ impl IncomingAuth {
     where
         F: Fn(&str) -> Option<String>,
     {
-        let version = get(HEADER_VERSION)
-            .ok_or(VerifyError::MissingHeader(HEADER_VERSION))?;
+        let version = get(HEADER_VERSION).ok_or(VerifyError::MissingHeader(HEADER_VERSION))?;
 
-        let address = get(HEADER_ADDRESS)
-            .ok_or(VerifyError::MissingHeader(HEADER_ADDRESS))?;
+        let address = get(HEADER_ADDRESS).ok_or(VerifyError::MissingHeader(HEADER_ADDRESS))?;
 
-        let timestamp_str = get(HEADER_TIMESTAMP)
-            .ok_or(VerifyError::MissingHeader(HEADER_TIMESTAMP))?;
+        let timestamp_str =
+            get(HEADER_TIMESTAMP).ok_or(VerifyError::MissingHeader(HEADER_TIMESTAMP))?;
 
-        let nonce = get(HEADER_NONCE)
-            .ok_or(VerifyError::MissingHeader(HEADER_NONCE))?;
+        let nonce = get(HEADER_NONCE).ok_or(VerifyError::MissingHeader(HEADER_NONCE))?;
 
-        let signature = get(HEADER_SIGNATURE)
-            .ok_or(VerifyError::MissingHeader(HEADER_SIGNATURE))?;
+        let signature =
+            get(HEADER_SIGNATURE).ok_or(VerifyError::MissingHeader(HEADER_SIGNATURE))?;
 
         let timestamp: i64 = timestamp_str
             .parse()
             .map_err(|_| VerifyError::MalformedHeader(HEADER_TIMESTAMP))?;
 
-        let sig_type_str = get(HEADER_SIGNATURE_TYPE)
-            .ok_or(VerifyError::MissingHeader(HEADER_SIGNATURE_TYPE))?;
+        let sig_type_str =
+            get(HEADER_SIGNATURE_TYPE).ok_or(VerifyError::MissingHeader(HEADER_SIGNATURE_TYPE))?;
 
         let sig_type: u8 = sig_type_str
             .parse()
@@ -294,7 +291,13 @@ impl ProxyAuthVerifier {
 
         let (peer_type, client_address_hash) = match auth.sig_type {
             SYSTEM_TYPE => (SYSTEM_TYPE, None),
-            CLIENT_TYPE => (CLIENT_TYPE, Some(SthAddress::from_str(&auth.address).map_err(|_| VerifyError::InvalidClientAddress)?)),
+            CLIENT_TYPE => (
+                CLIENT_TYPE,
+                Some(
+                    SthAddress::from_str(&auth.address)
+                        .map_err(|_| VerifyError::InvalidClientAddress)?,
+                ),
+            ),
             _ => return Err(VerifyError::InvalidSignatureType),
         };
 
@@ -342,9 +345,7 @@ impl ProxyAuthVerifier {
         // computing the HMAC for obviously stale requests.
         let skew = unix_timestamp().abs_diff(auth.timestamp);
         if skew > REQUEST_MAX_AGE_SECONDS as u64 {
-            return Err(VerifyError::RequestExpired {
-                skew_seconds: skew,
-            });
+            return Err(VerifyError::RequestExpired { skew_seconds: skew });
         }
 
         // 5. HMAC. Must come before the nonce store is touched.
@@ -359,9 +360,7 @@ impl ProxyAuthVerifier {
             &auth.signature,
         )
         .map_err(|e| match e {
-            ProxyAuthError::Expired => VerifyError::RequestExpired {
-                skew_seconds: skew,
-            },
+            ProxyAuthError::Expired => VerifyError::RequestExpired { skew_seconds: skew },
             ProxyAuthError::InvalidSignature => VerifyError::InvalidSignature,
         })?;
 
@@ -381,10 +380,7 @@ impl ProxyAuthVerifier {
     /// Returns `Err(NonceReplayed)` if the nonce has been seen within the
     /// retention window.
     fn claim_nonce(&self, nonce: &str) -> Result<(), VerifyError> {
-        let mut store = self
-            .nonces
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut store = self.nonces.lock().unwrap_or_else(|p| p.into_inner());
 
         if store.seen.contains_key(nonce) {
             return Err(VerifyError::NonceReplayed);
@@ -393,8 +389,8 @@ impl ProxyAuthVerifier {
         store.seen.insert(nonce.to_string(), Instant::now());
         store.insertions = store.insertions.wrapping_add(1);
 
-        let should_cleanup = store.insertions % NONCE_CLEANUP_INTERVAL == 0
-            || store.seen.len() > NONCE_STORE_MAX;
+        let should_cleanup =
+            store.insertions % NONCE_CLEANUP_INTERVAL == 0 || store.seen.len() > NONCE_STORE_MAX;
 
         if should_cleanup {
             let cutoff = Instant::now()
@@ -410,10 +406,7 @@ impl ProxyAuthVerifier {
     /// Forget all recorded nonces. Test-only.
     #[cfg(test)]
     pub fn clear_nonces(&self) {
-        let mut store = self
-            .nonces
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
+        let mut store = self.nonces.lock().unwrap_or_else(|p| p.into_inner());
 
         store.seen.clear();
         store.insertions = 0;
@@ -435,12 +428,8 @@ impl Default for ProxyAuthVerifier {
 ///
 /// Return `Ok(())` to allow, `Err(VerifyError::ScopeDenied)` to deny.
 pub trait ScopePolicy: Send + Sync {
-    fn allow(
-        &self,
-        request: &VerifiedRequest,
-        method: &str,
-        path: &str,
-    ) -> Result<(), VerifyError>;
+    fn allow(&self, request: &VerifiedRequest, method: &str, path: &str)
+    -> Result<(), VerifyError>;
 }
 
 /// Permissive default: allow everything.
@@ -498,9 +487,7 @@ impl ScopePolicy for PathPrefixScope {
 mod tests {
     use super::*;
     use crate::auth::nonce::generate_nonce;
-    use crate::auth::signer::{
-        sign_request,
-    };
+    use crate::auth::signer::sign_request;
     use crate::crypto::tunnel::SYSTEM_TYPE;
 
     struct StaticSource {
@@ -510,9 +497,7 @@ mod tests {
     impl ProxyAccountSource for StaticSource {
         #[allow(unused_variables)]
         fn lookup<'h>(&self, client_address_hash: Option<SthAddress>) -> Option<ProxyAccount> {
-            self.account
-                .as_ref()
-                .cloned()
+            self.account.as_ref().cloned()
         }
     }
 
@@ -539,8 +524,15 @@ mod tests {
 
         let timestamp = unix_timestamp();
         let nonce = generate_nonce();
-        let signature =
-            sign_request(&signing_secret, address, timestamp, &nonce, method, path, body);
+        let signature = sign_request(
+            &signing_secret,
+            address,
+            timestamp,
+            &nonce,
+            method,
+            path,
+            body,
+        );
         let sig_type = SYSTEM_TYPE;
 
         IncomingAuth {
@@ -563,8 +555,7 @@ mod tests {
 
         let auth = make_auth("abc", &secret, "POST", "/internal/proxy/request", b"{}");
 
-        let result = verifier
-            .verify(&source, &auth, "POST", "/internal/proxy/request", b"{}");
+        let result = verifier.verify(&source, &auth, "POST", "/internal/proxy/request", b"{}");
 
         assert!(result.is_ok());
     }
@@ -605,7 +596,9 @@ mod tests {
         let mut acct = account("abc", secret.clone());
         acct.revoked = true;
 
-        let source = StaticSource { account: Some(acct) };
+        let source = StaticSource {
+            account: Some(acct),
+        };
         let verifier = ProxyAuthVerifier::new();
 
         let auth = make_auth("abc", &secret, "GET", "/x", b"");
@@ -641,9 +634,11 @@ mod tests {
             peer_type: SYSTEM_TYPE,
         };
 
-        assert!(scope
-            .allow(&request, "POST", "/internal/proxy/request")
-            .is_ok());
+        assert!(
+            scope
+                .allow(&request, "POST", "/internal/proxy/request")
+                .is_ok()
+        );
 
         assert_eq!(
             scope.allow(&request, "POST", "/admin/delete"),

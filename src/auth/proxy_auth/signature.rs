@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use crate::auth::proxy_verify::{IncomingAuth, ProxyAccountSource, ProxyAuthVerifier, VerifiedRequest};
+use crate::auth::proxy_verify::{
+    IncomingAuth, ProxyAccountSource, ProxyAuthVerifier, VerifiedRequest,
+};
 use crate::crypto::tunnel::{CLIENT_TYPE, SYSTEM_TYPE};
 
 /// Result of a single RFC 1929 authentication exchange.
@@ -80,10 +82,15 @@ impl Socks5SignedCredentials {
             .next()
             .ok_or_else(|| "missing signature type field".to_string())?;
 
-        let sig_type: u8 = sig_type_str.parse()
+        let sig_type: u8 = sig_type_str
+            .parse()
             .map_err(|_| format!("invalid signature type: {sig_type_str:?}"))?;
 
-        if version.is_empty() || nonce.is_empty() || signature.is_empty() || (sig_type != SYSTEM_TYPE && sig_type != CLIENT_TYPE) {
+        if version.is_empty()
+            || nonce.is_empty()
+            || signature.is_empty()
+            || (sig_type != SYSTEM_TYPE && sig_type != CLIENT_TYPE)
+        {
             return Err("empty field in credentials".into());
         }
 

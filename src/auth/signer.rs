@@ -1,8 +1,5 @@
-use base64::{
-    engine::general_purpose::URL_SAFE_NO_PAD,
-    Engine as _,
-};
-use hmac::{Mac, KeyInit};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use hmac::{KeyInit, Mac};
 use sha2::{Digest, Sha256};
 
 use crate::auth::identity::{HmacSha256, ProxySecret};
@@ -70,17 +67,10 @@ pub fn sign_request(
 ) -> String {
     let body_hash = sha256_hex(body);
 
-    let canonical = canonical_request(
-        proxy_address,
-        timestamp,
-        nonce,
-        method,
-        path,
-        &body_hash,
-    );
+    let canonical = canonical_request(proxy_address, timestamp, nonce, method, path, &body_hash);
 
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
-        .expect("HMAC accepts arbitrary key sizes");
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC accepts arbitrary key sizes");
 
     mac.update(canonical.as_bytes());
 
@@ -117,17 +107,10 @@ pub fn verify_request_signature(
 
     let body_hash = sha256_hex(body);
 
-    let canonical = canonical_request(
-        proxy_address,
-        timestamp,
-        nonce,
-        method,
-        path,
-        &body_hash,
-    );
+    let canonical = canonical_request(proxy_address, timestamp, nonce, method, path, &body_hash);
 
-    let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
-        .expect("HMAC accepts arbitrary key sizes");
+    let mut mac =
+        HmacSha256::new_from_slice(secret.as_bytes()).expect("HMAC accepts arbitrary key sizes");
 
     mac.update(canonical.as_bytes());
 

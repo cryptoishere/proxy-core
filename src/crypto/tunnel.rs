@@ -49,11 +49,7 @@
 //! Keys are derived independently per direction to keep the two nonce
 //! counters from ever colliding.
 
-use chacha20poly1305::{
-    AeadInOut,
-    aead::KeyInit,
-    ChaCha20Poly1305, Key, Nonce,
-};
+use chacha20poly1305::{AeadInOut, ChaCha20Poly1305, Key, Nonce, aead::KeyInit};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -89,30 +85,18 @@ pub struct TunnelKeys {
 impl TunnelKeys {
     /// Derive both directions from the shared secret and the client nonce.
     /// The two labels give us independent keys with no shared structure.
-    pub fn derive(
-        tunnel_kdf: &[u8; 32],
-        client_nonce: &[u8; 16],
-    ) -> Self {
+    pub fn derive(tunnel_kdf: &[u8; 32], client_nonce: &[u8; 16]) -> Self {
         // Client nonce acts as the public HKDF salt.
-        let hk = Hkdf::<Sha256>::new(
-            Some(client_nonce),
-            tunnel_kdf,
-        );
+        let hk = Hkdf::<Sha256>::new(Some(client_nonce), tunnel_kdf);
 
         let mut c2s = [0u8; 32];
         let mut s2c = [0u8; 32];
 
-        hk.expand(
-            b"proxy-v1/tunnel/session/c2s",
-            &mut c2s,
-        )
-        .expect("valid HKDF output length");
+        hk.expand(b"proxy-v1/tunnel/session/c2s", &mut c2s)
+            .expect("valid HKDF output length");
 
-        hk.expand(
-            b"proxy-v1/tunnel/session/s2c",
-            &mut s2c,
-        )
-        .expect("valid HKDF output length");
+        hk.expand(b"proxy-v1/tunnel/session/s2c", &mut s2c)
+            .expect("valid HKDF output length");
 
         Self { c2s, s2c }
     }

@@ -1,10 +1,7 @@
-use base64::{
-    engine::general_purpose::URL_SAFE_NO_PAD,
-    Engine as _,
-};
+use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use hmac::Hmac;
-use rand::rngs::SysRng;
 use rand::TryRng;
+use rand::rngs::SysRng;
 use sha2::Sha256;
 
 pub type HmacSha256 = Hmac<Sha256>;
@@ -76,7 +73,7 @@ impl ProxySecret {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hmac::{Mac, KeyInit};
+    use hmac::{KeyInit, Mac};
 
     #[test]
     fn secret_round_trip_via_base64_yields_identical_hmac() {
