@@ -1,0 +1,3 @@
+[env] # https://doc.rust-lang.org/cargo/reference/config.html#env
+SOCKS5_AUTH_REQUIRED = { value = false, force = false }
+SOCKS5_USERS = { value = "alice:secret", force = false }
